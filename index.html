@@ -1,1 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HUANG HUAI-MIN | SYSTEM PROFILE</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-color: #05080f;
+            --accent-color: #00f3ff;
+            --text-main: #ffffff;
+            --text-sub: #8b9bb4;
+            --card-bg: rgba(13, 22, 36, 0.9);
+            --modal-bg: rgba(5, 8, 15, 0.95);
+            --highlight-yellow: #ffcc00;
+        }
+
+        body {
+            margin: 0; overflow: hidden; background-color: var(--bg-color);
+            font-family: 'Exo 2', sans-serif; color: var(--text-main);
+        }
+
+        #canvas-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0;
+            background: radial-gradient(circle at center, transparent 10%, #000 90%);
+        }
+
+        /* --- 入口畫面 --- */
+        .intro-screen {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 10; text-align: center; transition: all 0.6s ease;
+        }
+        .main-title { font-size: 3.5rem; font-weight: 700; letter-spacing: 4px; text-shadow: 0 0 20px rgba(0, 243, 255, 0.4); margin-bottom: 5px; }
+        .sub-title { font-size: 1.2rem; color: var(--accent-color); letter-spacing: 2px; margin-bottom: 40px; }
+        .enter-btn {
+            background: transparent; border: 1px solid var(--accent-color); color: var(--accent-color);
+            padding: 12px 40px; font-size: 1.1rem; cursor: pointer; transition: 0.3s;
+            font-family: 'Exo 2', sans-serif; letter-spacing: 2px;
+        }
+        .enter-btn:hover { background: var(--accent-color); color: #000; box-shadow: 0 0 20px var(--accent-color); }
+
+        /* --- 主選單卡片 --- */
+        .profile-card {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+            width: 90%; max-width: 800px; background: var(--card-bg);
+            backdrop-filter: blur(20px); border: 1px solid rgba(0, 243, 255, 0.2);
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8); border-radius: 12px; padding: 40px;
+            z-index: 20; opacity: 0; visibility: hidden; transition: all 0.5s ease;
+        }
+        .profile-card.active { opacity: 1; visibility: visible; transform: translate(-50%, -50%) scale(1); }
+
+        .card-header { 
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; 
+            border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;
+        }
+        .card-title h2 { margin: 0; font-size: 1.8rem; }
+        
+        .hint-text { 
+            font-size: 0.9rem; color: var(--highlight-yellow); 
+            font-weight: bold; letter-spacing: 1px;
+            animation: pulse 1.5s infinite; 
+            display: flex; align-items: center;
+        }
+        .hint-text i { margin-right: 5px; }
+
+        .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+        
+        /* 可點擊的項目 */
+        .info-item {
+            background: rgba(255, 255, 255, 0.05); padding: 25px 20px; border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1); cursor: pointer; transition: all 0.3s;
+            position: relative; overflow: hidden;
+        }
+        
+        .info-item::before {
+            content: '[ OPEN + ]';
+            position: absolute; bottom: 10px; right: 10px;
+            font-size: 0.7rem; color: var(--accent-color);
+            opacity: 0.7; letter-spacing: 1px;
+        }
+
+        .info-item:hover {
+            background: rgba(0, 243, 255, 0.1); border-color: var(--accent-color);
+            transform: translateY(-5px); box-shadow: 0 5px 20px rgba(0, 243, 255, 0.2);
+        }
+        
+        .info-item:hover::before { opacity: 1; font-weight: bold; text-shadow: 0 0 5px var(--accent-color); }
+
+        .item-icon { color: var(--accent-color); font-size: 1.4rem; margin-bottom: 10px; }
+        .label { font-size: 0.8rem; color: var(--text-sub); text-transform: uppercase; display: block; margin-bottom: 5px; }
+        .value { font-size: 1.1rem; font-weight: 500; }
+        .full-width { grid-column: span 2; }
+
+        /* --- 詳細資訊視窗 (Modal) --- */
+        .modal-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 30;
+            display: none; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            width: 85%; max-width: 600px; background: var(--modal-bg);
+            border: 1px solid var(--accent-color); padding: 40px; border-radius: 10px;
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.2); position: relative;
+            transform: scale(0.8); opacity: 0; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .modal-overlay.open .modal-content { transform: scale(1); opacity: 1; }
+
+        .modal-header { font-size: 1.8rem; margin-bottom: 20px; color: var(--accent-color); display: flex; align-items: center; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px; }
+        .modal-body p { line-height: 1.6; color: #ddd; font-size: 1.1rem; }
+        
+        .close-modal {
+            position: absolute; top: 20px; right: 20px; font-size: 1.5rem;
+            color: #666; cursor: pointer; transition: 0.2s;
+        }
+        .close-modal:hover { color: #fff; }
+
+        .video-container {
+            position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 8px; margin-top: 20px; border: 1px solid #333; background: #000;
+        }
+        .video-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+        /* 備用按鈕樣式 */
+        .yt-fallback-btn {
+            display: block; margin-top: 10px; text-align: center;
+            background: #222; color: #aaa; text-decoration: none;
+            padding: 8px; border-radius: 5px; font-size: 0.9rem;
+            transition: 0.2s; border: 1px solid #444;
+        }
+        .yt-fallback-btn:hover { background: #cc0000; color: white; border-color: #cc0000; }
+
+        @keyframes pulse { 0% { opacity: 0.7; } 50% { opacity: 1; text-shadow: 0 0 10px var(--highlight-yellow); } 100% { opacity: 0.7; } }
+
+        /* RWD */
+        @media (max-width: 600px) {
+            .info-grid { grid-template-columns: 1fr; }
+            .full-width { grid-column: span 1; }
+            .main-title { font-size: 2.5rem; }
+            .hint-text { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div class="intro-screen" id="intro">
+        <div class="main-title">HUANG HUAI-MIN</div>
+        <div class="sub-title">NDHU Information Management</div>
+        <button class="enter-btn" id="start-btn">ACCESS SYSTEM</button>
+    </div>
+
+    <div class="profile-card" id="card">
+        <div class="card-header">
+            <div class="card-title">
+                <h2>User Profile</h2>
+            </div>
+            <div class="hint-text"><i class="fa-solid fa-arrow-pointer"></i> 點擊下方選項讀取詳細資料</div>
+            <button class="enter-btn" style="padding: 5px 15px; font-size: 0.9rem; margin-left: 20px;" id="back-home">EXIT</button>
+        </div>
+
+        <div class="info-grid">
+            <div class="info-item full-width" data-modal="modal-dept">
+                <div class="item-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+                <span class="label">Department</span>
+                <div class="value">NDHU Information Management</div>
+            </div>
+
+            <div class="info-item" data-modal="modal-job">
+                <div class="item-icon"><i class="fa-solid fa-briefcase"></i></div>
+                <span class="label">Part-time</span>
+                <div class="value">Breakfast Shop</div>
+            </div>
+
+            <div class="info-item" data-modal="modal-sport">
+                <div class="item-icon"><i class="fa-solid fa-basketball"></i></div>
+                <span class="label">Favorite Star</span>
+                <div class="value">Stephen Curry</div>
+            </div>
+
+            <div class="info-item full-width" data-modal="modal-music">
+                <div class="item-icon"><i class="fa-solid fa-music"></i></div>
+                <span class="label">Favorite Song</span>
+                <div class="value">JJ Lin - One Thousand Years Later</div>
+            </div>
+
+            <div class="info-item full-width" data-modal="modal-food">
+                <div class="item-icon"><i class="fa-solid fa-utensils"></i></div>
+                <span class="label">Favorite Dish</span>
+                <div class="value">Tomato Scrambled Eggs</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modal-overlay">
+        
+        <div class="modal-content" id="modal-dept">
+            <i class="fa-solid fa-xmark close-modal"></i>
+            <div class="modal-header"><i class="fa-solid fa-graduation-cap"></i> NDHU IM</div>
+            <div class="modal-body">
+                <p><strong>國立東華大學 資訊管理學系</strong></p>
+                <p>結合「資訊科技」與「管理知識」的專業學系。我們不僅學習程式設計、資料庫與網路技術，更重視如何將這些技術應用於商業管理與決策分析。</p>
+                <p style="color:var(--accent-color); margin-top:10px;">> Status: Freshman (Year 1)</p>
+            </div>
+        </div>
+
+        <div class="modal-content" id="modal-job">
+            <i class="fa-solid fa-xmark close-modal"></i>
+            <div class="modal-header"><i class="fa-solid fa-briefcase"></i> Work Experience</div>
+            <div class="modal-body">
+                <p><strong>管理學院早餐店 (Management College Breakfast Shop)</strong></p>
+                <p>擔任兼職人員。負責製作餐點、服務同學與老師。這份工作訓練了我的時間管理能力與應對進退的溝通技巧。</p>
+            </div>
+        </div>
+
+        <div class="modal-content" id="modal-sport">
+            <i class="fa-solid fa-xmark close-modal"></i>
+            <div class="modal-header"><i class="fa-solid fa-basketball"></i> Stephen Curry</div>
+            <div class="modal-body">
+                <p><strong>Golden State Warriors #30</strong></p>
+                <p>我最喜歡的球星是 <strong>Stephen Curry</strong>。他改變了現代籃球的打法，證明了技巧與準度可以戰勝體型。</p>
+                <ul style="margin-top:10px; color:#aaa; list-style:none; padding:0;">
+                    <li>🏆 4x NBA Champion</li>
+                    <li>🎯 The Greatest Shooter of All Time</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="modal-content" id="modal-music">
+            <i class="fa-solid fa-xmark close-modal"></i>
+            <div class="modal-header"><i class="fa-solid fa-music"></i> JJ Lin - 一千年以後</div>
+            <div class="modal-body">
+                <p>這是我最喜歡的林俊傑歌曲，收錄於《編號89757》專輯。歌詞描述了穿越時空的深情。</p>
+                <div class="video-container">
+                    <iframe id="jj-video" src="https://www.youtube-nocookie.com/embed/uC0XQf8-o2I" title="JJ Lin MV" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                </div>
+                <a href="https://www.youtube.com/watch?v=uC0XQf8-o2I" target="_blank" class="yt-fallback-btn">
+                    <i class="fa-brands fa-youtube"></i> 如果影片無法播放，請點此前往 YouTube 觀看
+                </a>
+            </div>
+        </div>
+
+        <div class="modal-content" id="modal-food">
+            <i class="fa-solid fa-xmark close-modal"></i>
+            <div class="modal-header"><i class="fa-solid fa-utensils"></i> Tomato Scrambled Eggs</div>
+            <div class="modal-body">
+                <p><strong>番茄炒蛋 (Tomato Scrambled Eggs)</strong></p>
+                <p>這是最經典的家常菜，也是我的最愛。酸甜的番茄汁液包裹著滑嫩的雞蛋，配上白飯簡直是絕配。</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        $(document).ready(function(){
+            $("#start-btn").click(function(){
+                $("#intro").css({'opacity':0, 'transform':'translate(-50%, -100%)'});
+                setTimeout(() => $("#card").addClass("active"), 300);
+            });
+            $("#back-home").click(function(){
+                $("#card").removeClass("active");
+                setTimeout(() => $("#intro").css({'opacity':1, 'transform':'translate(-50%, -50%)'}), 300);
+            });
+            $(".info-item").click(function(){
+                const modalId = $(this).data("modal");
+                $(".modal-content").hide();
+                $("#modal-overlay").fadeIn(200).addClass("open").css('display', 'flex');
+                $("#" + modalId).show();
+            });
+            $(".close-modal, #modal-overlay").click(function(e){
+                if(e.target !== this) return;
+                $("#modal-overlay").removeClass("open").fadeOut(200);
+                // 停止影片
+                let iframe = $("#jj-video");
+                let src = iframe.attr("src");
+                iframe.attr("src", "");
+                iframe.attr("src", src);
+            });
+        });
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const geometry = new THREE.IcosahedronGeometry(10, 1);
+        const material = new THREE.MeshBasicMaterial({ color: 0x00f3ff, wireframe: true, transparent: true, opacity: 0.1 });
+        const sphere = new THREE.Mesh(geometry, material);
+        scene.add(sphere);
+
+        const particlesGeo = new THREE.BufferGeometry();
+        const particlesCount = 700;
+        const posArray = new Float32Array(particlesCount * 3);
+        for(let i=0; i<particlesCount*3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 60;
+        }
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMat = new THREE.PointsMaterial({color: 0x00f3ff, size: 0.1, transparent: true, opacity: 0.5});
+        const particles = new THREE.Points(particlesGeo, particlesMat);
+        scene.add(particles);
+
+        camera.position.z = 30;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            sphere.rotation.y += 0.002;
+            sphere.rotation.x += 0.001;
+            particles.rotation.y -= 0.001;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+        });
+    </script>
+</body>
+</html>
 
